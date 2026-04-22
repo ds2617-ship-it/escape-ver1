@@ -1,0 +1,523 @@
+이제부터 수정사항에 대해 말해줄게
+1. 지금 bgm이 다시 안나와 나랑 대화했던 내용중 스산하고 긴장감 있는 BGM부분을 찾아서 다시 수정하여서 코드에 넣어줘
+2. 마지막 거북이 피하기 게임에서 30초로 시간을 늘려줘. 그리고 거북이가 위에서 아래로 떨어지지 않아 다시 수정해줘
+3. 1,2,번 빼고 어떠한 내용도 수정해서는 안돼 
+이제 이 3가지 내용을 바탕으로 수정을 하여서 아래코드에 넣고 다시 나에게 전체 코드를 제공해줘 
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>생태계 구출 작전: 코드네임 O</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+        :root {
+            --bg-dark: #050505;
+            --terminal-green: #4af626;
+            --blood-red: #8a0303;
+            --ui-bg: rgba(0, 0, 0, 0.85);
+            --cyan: #0ea5e9;
+        }
+
+        body {
+            margin: 0; padding: 0; background-color: var(--bg-dark); color: #e0e0e0;
+            font-family: 'Noto Sans KR', sans-serif; overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        /* 공통 화면 */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 10; background: #000;
+        }
+
+        /* 인트로 화면 */
+        #intro-screen { display: flex; z-index: 100; text-align: center; }
+        .intro-title { font-family: 'Crimson Text', serif; font-size: 2.8rem; margin-bottom: 20px; color: #fff; text-shadow: 0 0 20px rgba(255,255,255,0.5); }
+        .story-box {
+            background: var(--ui-bg); border-left: 4px solid var(--terminal-green); border-right: 4px solid var(--terminal-green);
+            padding: 25px; max-width: 650px; width: 85%; font-size: 1.05rem; line-height: 1.8; color: #ddd; text-align: left;
+            margin-bottom: 30px; box-shadow: 0 0 20px rgba(74, 246, 38, 0.1); border-radius: 5px;
+        }
+        .start-btn {
+            padding: 15px 40px; font-size: 1.3rem; background: #111; border: 2px solid var(--terminal-green); color: var(--terminal-green);
+            cursor: pointer; transition: 0.3s; font-weight: bold; border-radius: 8px; font-family: inherit; margin-top: 10px;
+        }
+        .start-btn:hover { background: var(--terminal-green); color: black; box-shadow: 0 0 20px var(--terminal-green); }
+
+        /* 메인 게임 화면 */
+        #game-container { position: relative; width: 100vw; height: 100vh; background-size: cover; background-position: center; transition: background-image 1s ease-in-out; }
+        #header-ui { position: absolute; top: 20px; left: 20px; text-shadow: 0 0 10px black; pointer-events: none; z-index: 50; }
+        #stage-title { font-family: 'Crimson Text', serif; font-size: 1.8rem; color: #fff; border-bottom: 2px solid var(--terminal-green); padding-bottom: 5px; display: inline-block; }
+
+        /* BGM 제어 UI */
+        #bgm-control { position: absolute; top: 20px; right: 20px; z-index: 100; }
+        #bgm-btn {
+            background: rgba(0,0,0,0.7); border: 1px solid var(--terminal-green); color: var(--terminal-green);
+            padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; font-family: inherit; transition: 0.3s;
+        }
+        #bgm-btn:hover { background: var(--terminal-green); color: #000; }
+
+        /* 상호작용 구역 */
+        #zones-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; }
+        .interact-zone {
+            position: absolute; border: 2px dashed rgba(255,255,255,0.6); background: rgba(0,0,0,0.7);
+            color: white; display: flex; justify-content: center; align-items: center; text-align: center;
+            border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; backdrop-filter: blur(3px); font-size: 1.1rem; box-shadow: 0 0 15px rgba(0,0,0,0.8);
+        }
+        .interact-zone:hover { background: rgba(255,255,255,0.2); border-color: var(--terminal-green); color: var(--terminal-green); box-shadow: 0 0 15px var(--terminal-green); transform: scale(1.05); }
+
+        /* 손전등 모달 */
+        #flashlight-modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #050505; display: none; z-index: 250; cursor: crosshair; overflow: hidden; }
+        #flashlight-bg { position: absolute; width: 100%; height: 100%; top: 0; left: 0; background: #111; z-index: 251; }
+        .flash-num { position: absolute; color: var(--terminal-green); font-size: 1.8rem; font-family: monospace; font-weight: bold; text-shadow: 0 0 8px var(--terminal-green); transform: rotate(calc(-15deg + 30deg * var(--rand))); }
+        .flash-text { position: absolute; color: #666; font-size: 1rem; font-family: 'Crimson Text', serif; }
+        #flashlight-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 252; pointer-events: none; background: radial-gradient(circle 90px at var(--x, 50%) var(--y, 50%), transparent 0%, rgba(0,0,0,0.98) 100%); }
+        .flash-close { position: absolute; top: 20px; right: 30px; font-size: 1.2rem; color: #fff; cursor: pointer; background: #000; border: 2px solid #fff; border-radius: 8px; padding: 10px 20px; z-index: 260; pointer-events: auto; font-weight: bold; }
+        .flash-close:hover { background: #fff; color: #000; }
+
+        /* 수달 요원 대화창 */
+        #agent-dialogue {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 700px;
+            display: none; align-items: flex-end; gap: 15px; z-index: 200;
+        }
+        .agent-portrait {
+            width: 75px; height: 75px; background: #5c4033; border-radius: 50%; border: 3px solid var(--terminal-green);
+            display: flex; justify-content: center; align-items: center; font-size: 2.8rem; 
+            background-image: radial-gradient(#8b5a2b, #4a2f22); box-shadow: 0 0 15px var(--terminal-green); flex-shrink: 0;
+        }
+        .speech-bubble {
+            flex-grow: 1; background: var(--ui-bg); border: 2px solid var(--terminal-green);
+            padding: 20px; border-radius: 15px; border-bottom-left-radius: 0; color: #fff;
+            font-size: 1.1rem; line-height: 1.6; box-shadow: 0 10px 20px rgba(0,0,0,0.8); cursor: pointer;
+        }
+        .speech-bubble::after { content: '▼ 터치하여 닫기'; display: block; font-size: 0.8rem; color: var(--terminal-green); text-align: right; margin-top: 10px; opacity: 0.7; }
+        .agent-name { color: var(--terminal-green); font-weight: 900; margin-bottom: 5px; font-size: 1.1rem; text-shadow: 0 0 5px var(--terminal-green); }
+
+        /* 모달 공통 */
+        .modal {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92); display: none; justify-content: center; align-items: center; flex-direction: column; z-index: 150;
+        }
+        .close-btn { position: absolute; top: 20px; right: 30px; font-size: 2.5rem; color: #fff; cursor: pointer; background: none; border: none; }
+        
+        /* 텍스트/단서 모달 */
+        .note-content { background: #e2d8c3; color: #111; padding: 30px; max-width: 450px; font-family: 'Crimson Text', serif; font-size: 1.15rem; line-height: 1.8; box-shadow: 0 0 30px black; border-radius: 4px; word-break: keep-all; }
+
+        /* 커스텀 퍼즐 박스 공통 */
+        .puzzle-box { background: #1a1a1a; padding: 25px; border-radius: 10px; border: 2px solid #444; box-shadow: 0 0 30px rgba(0,0,0,0.8); width: 90%; max-width: 400px; display: flex; flex-direction: column; align-items: center; }
+        .puzzle-title { color: #38bdf8; margin-top: 0; margin-bottom: 10px; font-size: 1.8rem; text-align: center; }
+        .puzzle-desc { color: #aaa; margin-bottom: 20px; font-size: 1rem; text-align: center; line-height: 1.4; word-break: keep-all; }
+
+        /* 통합 키패드 */
+        .digital-display { width: 100%; height: 60px; background: #000; color: var(--terminal-green); font-family: monospace; font-size: 2.5rem; text-align: center; line-height: 60px; margin-bottom: 20px; border: 2px solid #555; letter-spacing: 5px; border-radius: 5px; }
+        .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .key-btn { width: 65px; height: 65px; font-size: 1.6rem; background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.1s; }
+        .key-btn:active { background: #555; transform: scale(0.95); }
+        .btn-clear { background: var(--blood-red); color: white; border-color: #550000; }
+        .btn-enter { background: #22c55e; color: white; border-color: #16a34a; }
+
+        /* 거북이 회피 미니게임 */
+        #minigame-area { position:relative; width:300px; height:400px; background:#111; border:3px solid var(--blood-red); border-radius:10px; overflow:hidden; margin-bottom: 20px; box-shadow: 0 0 30px rgba(138, 3, 3, 0.5); }
+        #mg-player { position:absolute; bottom:10px; left:135px; width:30px; height:30px; font-size:26px; text-align:center; line-height:30px; z-index:10; transition: left 0.05s linear; }
+        .mg-enemy { position:absolute; width:24px; height:24px; font-size:20px; text-align:center; line-height:24px; z-index:5; }
+        .mg-controls { display:flex; gap:20px; justify-content:center; }
+        .mg-btn { width: 100px; height: 70px; font-size: 2rem; background: #2a2a2a; color: #fff; border: 2px solid #555; border-radius: 10px; cursor: pointer; }
+        .mg-btn:active { background: #555; }
+
+        /* 원자로 밸브 미니게임 */
+        .reactor-row { display: flex; justify-content: space-between; width: 100%; margin-bottom: 15px; }
+        .reactor-core { background: #333; border: 2px solid #777; border-radius: 5px; width: 30%; text-align: center; padding: 15px 0; }
+        .core-temp { font-size: 1.8rem; font-family: monospace; color: #fbbf24; font-weight: bold; margin-bottom: 10px; }
+        .core-btn { background: #444; color: white; border: 1px solid #888; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        .core-btn:active { background: #666; }
+        
+        /* 펌프 동기화 미니게임 */
+        .pump-bar-container { width: 100%; height: 40px; background: #222; border: 2px solid #555; border-radius: 20px; position: relative; overflow: hidden; margin-bottom: 20px; }
+        .pump-target-zone { position: absolute; left: 40%; width: 20%; height: 100%; background: rgba(74, 246, 38, 0.4); border-left: 2px solid var(--terminal-green); border-right: 2px solid var(--terminal-green); }
+        .pump-cursor { position: absolute; top: 0; left: 0; width: 10px; height: 100%; background: #fff; box-shadow: 0 0 10px #fff; }
+        
+        /* 라디오 주파수 미니게임 */
+        .radio-switches { display: flex; justify-content: space-around; width: 100%; margin-bottom: 20px; }
+        .toggle-switch { background: #222; border: 2px solid #555; color: #aaa; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .toggle-switch.on { background: var(--terminal-green); color: #000; border-color: #fff; box-shadow: 0 0 10px var(--terminal-green); }
+        .freq-slider { width: 100%; margin-bottom: 20px; }
+        
+        /* 회로도 다이어그램용 (스테이지 2) */
+        .circuit-board { background: #111; border: 2px solid #444; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .circuit-ports { display: flex; justify-content: space-between; margin-bottom: 15px; }
+        .c-port { width: 40px; height: 40px; border-radius: 50%; background: #222; border: 2px dashed #666; display: flex; justify-content: center; align-items: center; color: white; font-weight: bold; font-size: 1.2rem; }
+        .c-port.fixed { border-style: solid; }
+
+        /* 화면 전환 효과 */
+        #transition-overlay { position: absolute; top:0; left:0; width:100%; height:100%; background:black; z-index:300; display:none; justify-content:center; align-items:center; color:white; font-size:2rem; font-family:'Crimson Text', serif; letter-spacing:3px; opacity: 0; transition: opacity 0.5s; }
+
+        /* 클리어 화면 */
+        #clear-screen { background: #000; text-align: center; padding: 20px; }
+        .clear-title { color: #fbbf24; font-size: 4rem; margin-bottom: 20px; font-family: 'Crimson Text', serif; text-shadow: 0 0 30px #fbbf24; }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen" class="screen">
+        <h1 class="intro-title">생태계 구출 작전<br><span style="color:var(--terminal-green); font-size: 2rem;">CODE NAME: O</span></h1>
+        <div class="story-box">
+            <b>[ 기밀 문서 번호: 2026-KR-707 ]</b><br><br>
+            서기 2026년. 국립 생태 연구소 '제3구역'.<br>
+            불법 개량되어 번식력이 극대화된 외래종 <b>'붉은귀거북'</b> 무리가 탈출해 지하를 장악했다.<br><br>
+            생태계 복원 전문가 <b>'수달 요원(Agent O)'</b>이 단독 침투했으나 고립되었다.<br><br>
+            당신은 오퍼레이터, <b>요원 번호 707.</b><br>
+            지하 5층부터 옥상까지 <b>5개의 구역(Stage)</b>을 돌파하며 연구소를 봉쇄하고 요원을 구출하라!
+        </div>
+        <button class="start-btn" onclick="startGame()">임무 시작</button>
+    </div>
+
+    <div id="game-container" class="screen">
+        <div id="header-ui"><div id="stage-title">Stage 1</div></div>
+        
+        <div id="bgm-control">
+            <button id="bgm-btn" onclick="toggleBGM()">🔇 BGM OFF</button>
+        </div>
+
+        <div id="zones-container"></div>
+    </div>
+
+    <div id="flashlight-modal">
+        <button class="flash-close" onclick="closeFlashlight()">✕ 조사 마치기</button>
+        <div id="flashlight-bg">
+            <div class="flash-text" style="top: 20%; left: 15%;">(유리 파편들...)</div>
+            <div class="flash-text" style="top: 60%; left: 75%;">(할퀸 자국이 선명하다...)</div>
+            <div class="flash-text" style="top: 80%; left: 30%;">(누군가 급하게 적은 듯한 형광 글씨다.)</div>
+            <div class="flash-num" style="--rand: 0.2; top: 15%; left: 40%;">5</div>
+            <div class="flash-num" style="--rand: 0.8; top: 75%; left: 15%;">1</div>
+            <div class="flash-num" style="--rand: 0.5; top: 45%; left: 80%;">0</div>
+            <div class="flash-num" style="--rand: 0.9; top: 85%; left: 60%;">4</div>
+        </div>
+        <div id="flashlight-overlay"></div>
+    </div>
+
+    <div class="modal" id="bio-modal">
+        <button class="close-btn" onclick="closeModal('bio-modal')">✕</button>
+        <div class="puzzle-box" style="max-width: 500px;">
+            <div class="puzzle-title" style="color: var(--terminal-green);">통신 단자함 복구</div>
+            <div class="puzzle-desc" style="font-size: 0.9rem;">끊어진 회선을 연결하려면 <b>'생물 다양성 보전을 위한 올바른 노력'</b> 3가지를 정확히 선택해야 합니다.</div>
+            <div id="bio-options" style="width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+                </div>
+            <button class="start-btn" style="width:100%; margin-top:20px;" onclick="checkBioQuiz()">복구 시도</button>
+        </div>
+    </div>
+
+    <div class="modal" id="reactor-modal">
+        <button class="close-btn" onclick="closeModal('reactor-modal')">✕</button>
+        <div class="puzzle-box">
+            <div class="puzzle-title" style="color: #fbbf24;">원자로 냉각 코어</div>
+            <div class="puzzle-desc">세 코어의 온도를 모두 <b>정확히 500°C</b>로 맞춰야 합니다.<br>각 밸브를 조작하여 밸런스를 맞추십시오.</div>
+            
+            <div class="reactor-row">
+                <div class="reactor-core">
+                    <div style="color:#aaa; font-size:0.9rem;">CORE A</div>
+                    <div class="core-temp" id="valA">600</div>
+                    <button class="core-btn" onclick="operateReactor('A')">A 오픈</button>
+                </div>
+                <div class="reactor-core">
+                    <div style="color:#aaa; font-size:0.9rem;">CORE B</div>
+                    <div class="core-temp" id="valB">200</div>
+                    <button class="core-btn" onclick="operateReactor('B')">B 오픈</button>
+                </div>
+                <div class="reactor-core">
+                    <div style="color:#aaa; font-size:0.9rem;">CORE C</div>
+                    <div class="core-temp" id="valC">700</div>
+                    <button class="core-btn" onclick="operateReactor('C')">C 오픈</button>
+                </div>
+            </div>
+            <div style="font-size: 0.9rem; color: #888; text-align: left; width: 100%;">
+                - A 밸브: A온도 100 감소, B온도 100 상승<br>
+                - B 밸브: B온도 100 감소, C온도 100 상승<br>
+                - C 밸브: C온도 100 감소, A온도 100 상승
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="pump-modal">
+        <button class="close-btn" onclick="closeModal('pump-modal')">✕</button>
+        <div class="puzzle-box">
+            <div class="puzzle-title" style="color: var(--cyan);">압력 펌프 동기화</div>
+            <div class="puzzle-desc">하얀색 바가 <b>초록색 안전 영역</b>에 들어왔을 때<br>동기화 버튼을 눌러주십시오. (연속 3회 성공 필요)</div>
+            
+            <div style="font-size: 1.2rem; color: #fff; margin-bottom: 10px;">성공 횟수: <span id="pump-count" style="color:var(--terminal-green); font-weight:bold;">0</span> / 3</div>
+            
+            <div class="pump-bar-container">
+                <div class="pump-target-zone"></div>
+                <div class="pump-cursor" id="pump-cursor"></div>
+            </div>
+            
+            <button class="start-btn" style="width:100%; border-color:var(--cyan); color:var(--cyan);" onclick="checkPumpSync()">동기화 (SYNC)</button>
+        </div>
+    </div>
+
+    <div class="modal" id="radio-modal">
+        <button class="close-btn" onclick="closeModal('radio-modal')">✕</button>
+        <div class="puzzle-box" style="background: #2a231d; border-color: #5c4033;">
+            <div class="puzzle-title" style="color: #fbbf24;">아날로그 무전기</div>
+            <div class="puzzle-desc">매뉴얼에 따라 통신 설정을 정확히 맞추고 송신하십시오.</div>
+            
+            <div class="radio-switches">
+                <button class="toggle-switch" id="sw-mode" onclick="toggleRadioBtn('sw-mode', 'AM', 'FM')">AM 모드</button>
+                <button class="toggle-switch" id="sw-pwr" onclick="toggleRadioBtn('sw-pwr', 'MIN', 'MAX')">MIN 전력</button>
+            </div>
+            
+            <div class="digital-display" id="radio-lcd" style="background:#111; color:#0ea5e9; font-size:2rem; height:50px; line-height:50px;">88.0 MHz</div>
+            
+            <input type="range" class="freq-slider" id="freq-slider" min="880" max="1080" step="5" value="880" oninput="updateFreqDisplay()">
+            
+            <button class="start-btn" style="width:100%; border-color:#fbbf24; color:#fbbf24;" onclick="transmitRadio()">📡 헬기 송신 (CALL)</button>
+        </div>
+    </div>
+
+    <div class="modal" id="note-modal" onclick="closeModal('note-modal')">
+        <div class="note-content" id="note-text-area"></div>
+    </div>
+
+    <div class="modal" id="minigame-modal">
+        <div class="puzzle-title" style="color: var(--blood-red); font-size: 2.2rem; text-shadow: 0 0 10px red;">🚨 외래종 돌파 🚨</div>
+        <div class="puzzle-desc">문이 열리자 붉은귀거북 떼가 쏟아집니다!<br><b>20초 동안</b> 좌우로 이동하며 녀석들을 피하십시오!</div>
+        
+        <div id="minigame-area">
+            <div id="mg-timer" style="position:absolute; top:10px; left:10px; color:white; font-size:1.2rem; font-weight:bold; z-index:20;">Time: 20.0</div>
+            <div id="mg-player">🦦</div>
+        </div>
+        
+        <div class="mg-controls">
+            <button class="mg-btn" onmousedown="startMove(-1)" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove(-1); event.preventDefault();" ontouchend="stopMove()">◀</button>
+            <button class="mg-btn" onmousedown="startMove(1)" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove(1); event.preventDefault();" ontouchend="stopMove()">▶</button>
+        </div>
+        <button class="start-btn" id="mg-start-btn" style="margin-top:20px;" onclick="initMinigame()">돌파 시작</button>
+    </div>
+
+    <div class="modal" id="keypad-modal">
+        <button class="close-btn" onclick="closeModal('keypad-modal')">✕</button>
+        <div class="puzzle-box">
+            <div class="puzzle-title" id="keypad-title">보안 시스템</div>
+            <div class="puzzle-desc" id="keypad-desc">암호를 입력하십시오.</div>
+            <div class="digital-display" id="keypad-display"></div>
+            <div class="keypad-grid">
+                <button class="key-btn" onclick="typeKey('1')">1</button><button class="key-btn" onclick="typeKey('2')">2</button><button class="key-btn" onclick="typeKey('3')">3</button>
+                <button class="key-btn" onclick="typeKey('4')">4</button><button class="key-btn" onclick="typeKey('5')">5</button><button class="key-btn" onclick="typeKey('6')">6</button>
+                <button class="key-btn" onclick="typeKey('7')">7</button><button class="key-btn" onclick="typeKey('8')">8</button><button class="key-btn" onclick="typeKey('9')">9</button>
+                <button class="key-btn btn-clear" onclick="clearKey()">C</button>
+                <button class="key-btn" onclick="typeKey('0')">0</button>
+                <button class="key-btn btn-enter" onclick="submitKey()">E</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="agent-dialogue" onclick="closeOtter()">
+        <div class="agent-portrait">🦦</div>
+        <div class="speech-bubble">
+            <div class="agent-name">수달 요원 (Agent O)</div>
+            <div id="agent-text"></div>
+        </div>
+    </div>
+
+    <div id="transition-overlay">STAGE CLEARED</div>
+    <div id="clear-screen" class="screen">
+        <div style="font-size: 6rem; margin-bottom: 20px;">🚁🦦</div>
+        <h1 class="clear-title">MISSION CLEAR!</h1>
+        <div class="story-box" style="text-align: center; border-color:#fbbf24;">
+            수달 요원: "헬기에 무사히 탑승했어! 정말 고마워, 707 요원!"<br><br>
+            당신의 완벽한 통제 덕분에 외래종의 탈출을 막고<br>연구소의 봉쇄 작전이 성공적으로 끝났습니다.<br><br>
+            <b>[ 대한민국의 생물다양성이 보존되었습니다. ]</b>
+        </div>
+        <button class="start-btn" onclick="location.reload()" style="border-color:#fbbf24; color:#fbbf24;">다시 플레이하기</button>
+    </div>
+
+<script>
+    let isBgmPlaying = false;
+    let currentStageIndex = 0;
+    let currentPuzzle = null;
+
+    // BGM 제어
+    const bgmAudio = new Audio('https://assets.mixkit.co/music/preview/mixkit-cinematic-action-suspense-684.mp3');
+    bgmAudio.loop = true;
+    bgmAudio.volume = 0.5;
+
+    document.body.addEventListener('click', () => {
+        if (!isBgmPlaying) {
+            bgmAudio.play().catch(()=>{});
+            isBgmPlaying = true;
+            document.getElementById('bgm-btn').innerText = '🔊 BGM ON';
+            document.getElementById('bgm-btn').style.color = 'var(--terminal-green)';
+            document.getElementById('bgm-btn').style.borderColor = 'var(--terminal-green)';
+        }
+    }, { once: true });
+
+    function toggleBGM() {
+        const btn = document.getElementById('bgm-btn');
+        if (isBgmPlaying) {
+            bgmAudio.pause();
+            btn.innerText = '🔇 BGM OFF'; btn.style.color = '#aaa'; btn.style.borderColor = '#555';
+        } else {
+            bgmAudio.play();
+            btn.innerText = '🔊 BGM ON'; btn.style.color = 'var(--terminal-green)'; btn.style.borderColor = 'var(--terminal-green)';
+        }
+        isBgmPlaying = !isBgmPlaying;
+    }
+
+    function startGame() {
+        document.getElementById('intro-screen').style.display = 'none';
+        document.getElementById('game-container').style.display = 'block';
+        buildStage(currentStageIndex);
+    }
+
+    // --- 스테이지 데이터 ---
+    const stagesData = [
+        {
+            title: "STAGE 1 : 지하 5층 생태 연구소",
+            bg: "linear-gradient(rgba(10,10,12,0.8), rgba(5,5,5,0.9)), url('https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1920&auto=format&fit=crop')",
+            intro: "치직... 요원 707! 드디어 연결됐어. 여기는 지하 5층이야.<br>금고 문을 열어야 나갈 수 있는데 방이 너무 어두워!<br><b>'어두운 창문'</b>을 눌러 손전등으로 흩어진 숫자들을 찾고, 떨어진 <b>'수첩'</b>의 단서를 조합해줘!",
+            zones: [
+                { id: "s1_uv", type: "flashlight", label: "🔦 어두운 창문 조사", x: 20, y: 20, w: 200, h: 80 },
+                { id: "s1_note", type: "note", label: "📖 피 묻은 수첩", content: "비밀은 숫자의 크기에 있다. <b>가장 작은 수</b>는 두 번째 자리에 오고, <b>홀수</b>들은 서로 붙어있지 않다. 마지막 숫자는 첫 번째 숫자보다 작다.", x: 70, y: 30, w: 180, h: 70 },
+                { id: "s1_safe", type: "keypad", label: "🏦 메인 금고", desc: "조합된 비밀번호 (4자리)", answer: "5041",
+                  success: "금고가 열리면서 다음 구역 문이 개방됐어! 서두르자!", unlock: "next_stage", x: 45, y: 65, w: 200, h: 80 }
+            ]
+        },
+        {
+            title: "STAGE 2 : 침수된 배관 복도",
+            bg: "linear-gradient(rgba(10,10,20,0.8), rgba(0,20,30,0.9)), url('https://images.unsplash.com/photo-1503614472-8c93d56e92ce?q=80&w=1920&auto=format&fit=crop')",
+            intro: "침수된 배관 복도로 나왔어! 통신망 복구 단추를 눌러 먼저 통신 케이블을 복구해줘.",
+            zones: [
+                { id: "s2_bio", type: "bio_quiz", label: "🔌 통신 단자함 복구", x: 30, y: 30, w: 200, h: 80,
+                  success: "통신망 복구 완료! 앗, 기판이 일부 타버렸어. 옆에 떨어진 회로도를 보고 수리해줘!", unlock: ["s2_radio_note", "s2_radio"] },
+                { id: "s2_radio_note", type: "note", hidden: true, label: "📄 기판 회로도", content: "<div style='text-align:center;'><b>[ 긴급 무전기 기판 연결도 ]</b></div><div class='circuit-board'><div class='circuit-ports'><div class='c-port fixed' style='background:#1d4ed8;'>1</div><div class='c-port'>2</div><div class='c-port'>3</div><div class='c-port fixed' style='background:#15803d;'>4</div></div><div style='font-size:0.95rem; color:#ccc;'>※ 파란선은 1번, 초록선은 4번에 고정됨.<br>※ 빨간선은 파란선과 <b>인접한 슬롯에 꽂을 수 없음.</b><br><br><b>목표: 노란선은 몇 번 슬롯에 연결해야 하는가?</b></div></div>", x: 20, y: 60, w: 180, h: 70 },
+                { id: "s2_radio", type: "keypad", label: "📻 기판 수리", hidden: true, desc: "회로도를 보고 노란 선을 꽂을 단자 번호 입력 (1자리)", answer: "2",
+                  success: "기판 수리 완벽해! 다음 구역으로 가자!", unlock: "next_stage", x: 60, y: 60, w: 180, h: 70 }
+            ]
+        },
+        {
+            title: "STAGE 3 : 외래종 부화 온실",
+            bg: "linear-gradient(rgba(20,30,10,0.8), rgba(10,15,5,0.9)), url('https://images.unsplash.com/photo-1530508959834-a8ea48d88c22?q=80&w=1920&auto=format&fit=crop')",
+            intro: "수백 개의 알이 부화 직전이야! 냉각 코어를 제어해서 알들을 동면 상태로 만들자!",
+            zones: [
+                { id: "s3_reactor", type: "reactor", label: "❄️ 냉각 코어 제어", x: 40, y: 35, w: 200, h: 80, 
+                  success: "코어 안정화 완료! 하지만 압력 게이지가 불안정해. 펌프 동기를 맞춰줘!", unlock: "s3_pump" },
+                { id: "s3_pump", type: "pump", hidden: true, label: "⏱️ 펌프 동기화", x: 30, y: 65, w: 180, h: 70,
+                  success: "펌프 동기화 성공! 안전 코드 '777'이 발급되었어. 코드를 입력해!", unlock: "s3_verify" },
+                { id: "s3_verify", type: "keypad", label: "시스템 인증", hidden: true, desc: "발급된 안전 코드를 입력하십시오.", answer: "777",
+                  success: "냉각 가스 분사 완료! 모든 알이 동결됐어. 위층으로 올라가자!", unlock: "next_stage", x: 70, y: 65, w: 180, h: 70 }
+            ]
+        },
+        {
+            title: "STAGE 4 : 중앙 보안 제어실",
+            bg: "linear-gradient(rgba(10,10,30,0.8), rgba(0,0,15,0.9)), url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=1920&auto=format&fit=crop')",
+            intro: "중앙 제어실이야! 메인 시스템이 생물다양성 보존에 대한 지식을 요구하고 있어. 방화벽 단서를 읽고 암호를 풀어줘!",
+            zones: [
+                { id: "s4_note", type: "note", label: "📌 방화벽 해제 단서", content: "<b>[생물다양성 보전 지침]</b><br><br>생물다양성을 유지하기 위해 개인과 사회가 실천할 수 있는 방안은 여러 가지이다. 다음 방안들이 <b>'개인적 차원의 노력'이면 1</b>, <b>'사회적 차원의 노력'이면 2</b>를 순서대로 나열하라.<br><br>A. 재활용품(투명 페트병 등) 올바르게 분리배출<br>B. 도로 건설로 나누어진 서식지를 연결하는 생태통로 건설<br>C. 생활에서 붉은귀거북 등 외래종 발견 시 신고<br>D. 멸종한 따오기 등을 지정하여 복원 사업 진행", x: 25, y: 40, w: 230, h: 70 },
+                { id: "s4_keypad", type: "keypad", label: "💻 메인 시스템", desc: "분류 코드를 차례대로 입력 (4자리)", answer: "1212",
+                  success: "해킹 성공! 시설 전체 격벽이 내려갔어. 옥상으로 뛸게!", unlock: "next_stage", x: 55, y: 55, w: 180, h: 70 }
+            ]
+        },
+        {
+            title: "STAGE 5 : 옥상 헬리패드",
+            bg: "linear-gradient(rgba(5,5,5,0.8), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1495594059084-33752639b9c3?q=80&w=1920&auto=format&fit=crop')",
+            intro: "거북이 떼가 문을 뚫고 나오고 있어! 피하면서 헬기 통신 전까지 살아남아!",
+            zones: [
+                { id: "s5_run", type: "minigame", label: "🚪 옥상 진입", x: 40, y: 50, w: 200, h: 80,
+                  success: "돌파 성공! 헬기가 도착했어! 당장 탑승하자!", unlock: "game_clear" }
+            ]
+        }
+    ];
+
+    function buildStage(index) {
+        const stage = stagesData[index];
+        document.getElementById('stage-title').innerText = stage.title;
+        document.getElementById('game-container').style.backgroundImage = stage.bg;
+        
+        const zonesContainer = document.getElementById('zones-container');
+        zonesContainer.innerHTML = '';
+        
+        stage.zones.forEach(zone => {
+            const div = document.createElement('div');
+            div.className = 'interact-zone';
+            div.id = zone.id;
+            div.style.left = zone.x + '%';
+            div.style.top = zone.y + '%';
+            div.style.width = zone.w + 'px';
+            div.style.height = zone.h + 'px';
+            div.innerHTML = zone.label;
+            if (zone.hidden) div.style.display = 'none';
+            div.onclick = () => openZone(zone);
+            zonesContainer.appendChild(div);
+        });
+
+        setTimeout(() => showOtter(stage.intro), 500);
+    }
+
+    function showOtter(text) {
+        const dialogue = document.getElementById('agent-dialogue');
+        document.getElementById('agent-text').innerHTML = text;
+        dialogue.style.display = 'flex';
+    }
+
+    function closeOtter() {
+        document.getElementById('agent-dialogue').style.display = 'none';
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+        if(id === 'pump-modal' && typeof pumpAnim !== 'undefined') cancelAnimationFrame(pumpAnim);
+    }
+
+    function openZone(zone) {
+        currentPuzzle = zone;
+        if (zone.type === 'note') {
+            document.getElementById('note-text-area').innerHTML = zone.content;
+            document.getElementById('note-modal').style.display = 'flex';
+        } else if (zone.type === 'keypad') {
+            document.getElementById('keypad-title').innerText = zone.label;
+            document.getElementById('keypad-desc').innerText = zone.desc;
+            document.getElementById('keypad-display').innerText = '';
+            document.getElementById('keypad-modal').style.display = 'flex';
+        } else if (zone.type === 'flashlight') {
+            document.getElementById('flashlight-modal').style.display = 'block';
+        } else if (zone.type === 'reactor') {
+            valA = 600; valB = 200; valC = 700; updateReactorDisplay();
+            document.getElementById('reactor-modal').style.display = 'flex';
+        } else if (zone.type === 'pump') {
+            pumpCount = 0; document.getElementById('pump-count').innerText = pumpCount;
+            document.getElementById('pump-modal').style.display = 'flex';
+            startPump();
+        } else if (zone.type === 'radio') {
+            document.getElementById('radio-modal').style.display = 'flex';
+        } else if (zone.type === 'minigame') {
+            document.getElementById('minigame-modal').style.display = 'flex';
+        } else if (zone.type === 'bio_quiz') {
+            renderBioQuiz();
+            document.getElementById('bio-modal').style.display = 'flex';
+        }
+    }
+
+    /* -------------------------------------------
+       [추가 및 복구된 핵심 로직 부분]
+    ------------------------------------------- */
+
+    // --- 성공 및 스테이지 전환 처리 로직 ---
+    function handleSuccess(puzzle) {
+        showOtter(puzzle.success);
+        
+        // 클릭했던 존 스타일 변경(완료 표시)
+        const zoneEl = document.getElementById(puzzle.id);
+        if(zoneEl) {
+            zoneEl.style.pointerEvents = 'none';
+            zoneEl.style.borderColor = 'var(--terminal-green)';
+            zoneEl.style.color = 'var(--terminal-green)';
+        }
+
+        // unlock 속성에 따른 다음 동작 처리
+        if (puzzle.unlock === 'next_stage') {
+            setTimeout(nextStage, 2500); // 2.5초 후 다음 스테이지로
+        } else if (puzzle.unlock === 'game_clear') {
+            setTimeout(showClearScreen, 2500); // 2.5초 후 게임 클리어 화면
+        } else if (Array.isArray
